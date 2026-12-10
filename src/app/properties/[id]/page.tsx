@@ -1,58 +1,88 @@
-"use client";
-import { useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
-import { MapPin, User, CalendarDays, BedDouble, Bath, Square, Mail, Phone, MessageCircle, ChevronRight, ChevronLeft, X, ArrowUpRight, ArrowLeft, Heart, Share2, Images, Check, Building2, Armchair, Compass, Car, Flame, Layers, Users, Wind, Wrench, ArrowUpDown } from "lucide-react";
-import { Property, User as PropertyUser } from "@/types";
-import { axiosInstance } from "@/lib/api/axiosInstance";
-import { useAuthStore } from "@/lib/store/authStore";
-import { useFavoritesStore } from "@/lib/store/favoritesStore";
-import PropertyCard from "@/components/properties/PropertyCard";
-import PropertyReviews from "@/components/properties/PropertyReviews";
-import toast from "react-hot-toast";
-import "./details.css";
-type Contact = PropertyUser & {phone?:string;whatsapp?:string;profile?:{photo?:string;phone?:string;whatsapp?:string}};
-export default function PropertyDetailsPage(){
- const {id}=useParams<{id:string}>();
- return <PropertyDetails key={id} id={id}/>;
+import { cache } from "react";
+import type { Metadata } from "next";
+import PropertyDetailsClient from "./PropertyDetailsClient";
+import { Property } from "@/types";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  "https://rentnest-backend-iota.vercel.app/api";
+
+type PageProps = {
+  params: Promise<{ id: string }>;
+};
+
+const getPropertyById = cache(async (id: string): Promise<Property | null> => {
+  try {
+    const res = await fetch(`${API_BASE}/properties/${encodeURIComponent(id)}`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.success && json?.data ? (json.data as Property) : null;
+  } catch {
+    return null;
+  }
+});
+
+async function getSimilarProperties(categoryId: string, currentId: string): Promise<Property[]> {
+  try {
+    const res = await fetch(
+      `${API_BASE}/properties?categoryId=${encodeURIComponent(categoryId)}&limit=4`,
+      { next: { revalidate: 60 } }
+    );
+    if (!res.ok) return [];
+    const json = await res.json();
+    if (!json?.success || !Array.isArray(json.data)) return [];
+    return (json.data as Property[]).filter((p) => p.id !== currentId).slice(0, 3);
+  } catch {
+    return [];
+  }
 }
-function PropertyDetails({id}:{id:string}){
- const router=useRouter();
- const {isAuthenticated,user}=useAuthStore(); const {ids,toggle}=useFavoritesStore();
- const [property,setProperty]=useState<Property|null>(null); const [similar,setSimilar]=useState<Property[]>([]);
- const [loading,setLoading]=useState(true); const [error,setError]=useState(false); const [retry,setRetry]=useState(0);
- const [photo,setPhoto]=useState(0); const [tourLoading,setTourLoading]=useState(false); const [tourSent,setTourSent]=useState(false);
- const gallery=useRef<HTMLDialogElement>(null); const tour=useRef<HTMLDialogElement>(null);
- useEffect(()=>{const abort=new AbortController();
- axiosInstance.get('/properties/'+encodeURIComponent(id),{signal:abort.signal}).then(res=>{if(!res.data.success||!res.data.data)throw Error();setProperty(res.data.data);return axiosInstance.get('/properties',{params:{categoryId:res.data.data.categoryId},signal:abort.signal}).then(list=>setSimilar((list.data.data||[]).filter((p:Property)=>p.id!==id).slice(0,3))).catch(()=>{});}).catch(()=>{if(!abort.signal.aborted)setError(true);}).finally(()=>{if(!abort.signal.aborted)setLoading(false);});return()=>abort.abort();},[id,retry]);
- const photos=Array.from(new Set([property?.image,...(property?.images||[])].filter((src):src is string=>Boolean(src))));
- const showPhoto=(index:number)=>{setPhoto(index);gallery.current?.showModal();};
- const movePhoto=(delta:number)=>setPhoto(current=>(current+delta+photos.length)%photos.length);
- const requireTenant=()=>{if(!isAuthenticated){router.push('/login?redirect='+encodeURIComponent('/properties/'+id));return false;}if(user?.role!=='TENANT'){toast.error('Please use a tenant account to send a request.');return false;}return true;};
- const requestRent=()=>{if(requireTenant())router.push('/dashboard/tenant/requests/new?propertyId='+encodeURIComponent(id));};
- const requestTour=async()=>{if(tourLoading)return;setTourLoading(true);try{await axiosInstance.post('/tours',{propertyId:id});setTourSent(true);tour.current?.close();toast.success('Tour requested. The landlord can now review your request.');}catch(error){const message=(error as {response?:{data?:{message?:string}}}).response?.data?.message;toast.error(message||'Could not request a tour. Please try again.');}finally{setTourLoading(false);}};
- const share=async()=>{try{await navigator.clipboard.writeText(window.location.href);toast.success('Property link copied.');}catch{toast.error('Copy the property URL from your address bar to share it.');}};
- if(loading)return <div className="detail-loading" role="status"><Building2 size={38}/><h1>Getting your next home ready.</h1><p>Loading property details…</p></div>;
- if(error||!property)return <div className="detail-loading" role="alert"><Building2 size={38}/><h1>This home couldn’t be loaded.</h1><p>The listing may be unavailable. Try again or explore other homes.</p><button onClick={()=>{setLoading(true);setError(false);setRetry(n=>n+1);}}>Try again</button><Link href="/properties">Browse properties</Link></div>;
- const owner=property.landlord as Contact|undefined;
- const phone=owner?.phone||owner?.profile?.phone;
- const rawWhatsApp=owner?.whatsapp||owner?.profile?.whatsapp||phone;
- let whatsapp=rawWhatsApp?.replace(/\D/g,'');if(whatsapp?.startsWith('01')&&whatsapp.length===11)whatsapp='88'+whatsapp;
- const features=[{label:'Ideal for',value:property.rentFor?.join(', '),icon:Users},{label:'Balconies',value:property.balcony,icon:Wind},{label:'Floor',value:property.floorLevel,icon:Layers},{label:'Gas',value:property.gas,icon:Flame},{label:'Parking',value:property.parking,icon:Car},{label:'Lift',value:property.lift,icon:ArrowUpDown},{label:'Furnishing',value:property.furnished,icon:Armchair},{label:'Facing',value:property.facing,icon:Compass},{label:'Service charge',value:property.serviceCharge!=null?'$'+property.serviceCharge.toLocaleString():undefined,icon:Wrench}];
- return <div className="property-detail"><div className="detail-width">
- <nav className="detail-breadcrumb" aria-label="Breadcrumb"><Link href="/properties"><ArrowLeft size={16}/>All properties</Link><ChevronRight size={14}/><span>{property.propertyType||'Home'}</span></nav>
- <header className="detail-heading"><div><span className="detail-eyebrow">A PLACE TO MAKE YOUR OWN</span><h1>{property.title}</h1><p><MapPin size={18}/>{property.location}</p></div><div className="detail-heading-actions"><button onClick={()=>toggle(id)} aria-pressed={ids.includes(id)}><Heart size={18} fill={ids.includes(id)?'currentColor':'none'}/>{ids.includes(id)?'Saved':'Save home'}</button><button onClick={share}><Share2 size={18}/>Share</button></div></header>
- <section className="detail-gallery" aria-label="Property photos"><button className="detail-main-photo" onClick={()=>photos.length&&showPhoto(0)} disabled={!photos.length} aria-label="Open property photo gallery"><Image src={photos[0]||'/property-placeholder.svg'} alt={property.title} fill priority sizes="(max-width: 700px) 100vw, 65vw"/><span className="detail-type">{property.propertyType||property.category?.name||'Property'}</span></button><div className="detail-side-photos">{photos.slice(1,3).map((src,index)=><button key={src} onClick={()=>showPhoto(index+1)} aria-label={'View property photo '+(index+2)}><Image src={src} alt={'Property view '+(index+2)} fill sizes="35vw"/></button>)}</div>{photos.length>0&&<button className="detail-all-photos" onClick={()=>showPhoto(0)}><Images size={18}/>View all {photos.length} photos</button>}</section>
- <div className="detail-layout"><div className="detail-main"><div className="detail-stats">{[{label:'Bedrooms',value:property.bedrooms??'—',icon:BedDouble},{label:'Bathrooms',value:property.bathrooms??'—',icon:Bath},{label:'Living space',value:property.floorArea?property.floorArea.toLocaleString()+' sqft':'—',icon:Square}].map(({label,value,icon:Icon})=><div key={label}><Icon size={24}/><span><small>{label}</small><strong>{value}</strong></span></div>)}</div>
- <nav className="detail-section-nav" aria-label="Property sections"><a href="#overview">Overview</a><a href="#features">Features</a><a href="#amenities">Amenities</a><a href="#location">Location</a><a href="#reviews">Reviews</a></nav>
- <section id="overview" className="detail-panel"><span className="detail-eyebrow">WELCOME HOME</span><h2>A little more about this space.</h2><p className="detail-description">{property.description||'The landlord has not added a description yet.'}</p></section>
- <section id="features" className="detail-panel"><div className="detail-section-heading"><div><span className="detail-eyebrow">THE FINER DETAILS</span><h2>Made for everyday living.</h2></div><Building2 size={26}/></div><dl className="detail-features">{features.map(({label,value,icon:Icon})=><div key={label}><dt><Icon size={17}/>{label}</dt><dd>{value??'Not specified'}</dd></div>)}</dl></section>
- <section id="amenities" className="detail-panel"><span className="detail-eyebrow">A LITTLE EXTRA COMFORT</span><h2>What comes with your home.</h2><div className="detail-amenities">{property.amenities?.length?property.amenities.map(item=><div key={item}><span><Check size={17}/></span>{item}</div>):<p>No amenities have been listed.</p>}</div></section>
- <section id="location" className="detail-panel detail-location"><div className="detail-section-heading"><div><span className="detail-eyebrow">GET TO KNOW THE NEIGHBORHOOD</span><h2>Find your way here.</h2></div><a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(property.location)} target="_blank" rel="noopener noreferrer">Open map<ArrowUpRight size={17}/></a></div><p><MapPin size={17}/>{property.location}</p><iframe title="Property neighborhood map" src={'https://maps.google.com/maps?q='+encodeURIComponent(property.location)+'&z=13&output=embed'} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen/><small>Map shows the listed area. Confirm the exact address with the landlord.</small></section>
- <section id="reviews" className="detail-panel detail-reviews"><PropertyReviews propertyId={property.id}/></section></div>
- <aside className="detail-booking"><div className="detail-booking-card"><span className="detail-eyebrow">YOUR NEXT CHAPTER</span><div className="detail-price">${property.price.toLocaleString()}<span>/ {property.rentType||'month'}</span></div><span className="detail-price-tag">{property.rentNegotiable?'Negotiable rent':'Fixed rent'}</span><div className="detail-costs"><span>Service charge</span><strong>{property.serviceCharge!=null?'$'+property.serviceCharge.toLocaleString():'Ask landlord'}</strong></div><button className="detail-rent-button" onClick={requestRent}>Request to rent<ArrowUpRight size={20}/></button><button className="detail-tour-button" disabled={tourSent} onClick={()=>{if(requireTenant())tour.current?.showModal();}}><CalendarDays size={19}/>{tourSent?'Tour requested':'Schedule a tour'}</button><p className="detail-booking-note">Take the next step. Send a request and connect with the landlord.</p><div className="detail-owner"><span className="detail-eyebrow">MEET YOUR LANDLORD</span><div className="detail-owner-profile">{owner?.profile?.photo?<Image src={owner.profile.photo} alt={owner.name||'Landlord'} width={50} height={50}/>:<span><User size={25}/></span>}<div><strong>{owner?.name||'Property owner'}</strong><small>Listing contact</small></div></div><div className="detail-contact-links">{owner?.email&&<a href={'mailto:'+owner.email+'?subject='+encodeURIComponent('Inquiry about '+property.title)}><Mail size={17}/>Email landlord</a>}{phone&&<a href={'tel:'+phone.replace(/[^+\d]/g,'')}><Phone size={17}/>Call</a>}{whatsapp&&<a className="detail-whatsapp" href={'https://wa.me/'+whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/>WhatsApp</a>}{!owner?.email&&!phone&&!whatsapp&&<p>Contact details have not been provided.</p>}</div></div></div></aside></div>
- {similar.length>0&&<section className="detail-similar"><div className="detail-section-heading"><div><span className="detail-eyebrow">KEEP EXPLORING</span><h2>More places to call home.</h2></div><Link href={'/properties?categoryId='+encodeURIComponent(property.categoryId)}>View all<ArrowUpRight size={18}/></Link></div><div className="detail-similar-grid">{similar.map(item=><PropertyCard key={item.id} property={item}/>)}</div></section>}
- </div><dialog ref={gallery} className="detail-photo-dialog" aria-label="Property photo gallery" onClick={e=>{if(e.target===gallery.current)gallery.current?.close();}} onKeyDown={e=>{if(e.key==='ArrowRight')movePhoto(1);if(e.key==='ArrowLeft')movePhoto(-1);}}><div className="detail-photo-toolbar"><span>{photo+1} / {photos.length}</span><button aria-label="Close photo gallery" onClick={()=>gallery.current?.close()}><X size={24}/></button></div><div className="detail-photo-stage">{photos.length>0&&<Image src={photos[photo]||photos[0]} alt={property.title+' — photo '+(photo+1)} fill sizes="95vw"/>}</div><div className="detail-photo-controls"><button aria-label="Previous photo" onClick={()=>movePhoto(-1)} disabled={photos.length<2}><ChevronLeft size={23}/></button><p>Use the arrows to explore</p><button aria-label="Next photo" onClick={()=>movePhoto(1)} disabled={photos.length<2}><ChevronRight size={23}/></button></div></dialog>
- <dialog ref={tour} className="detail-tour-dialog" aria-labelledby="tour-title"><button className="detail-dialog-close" aria-label="Close tour request" onClick={()=>tour.current?.close()}><X size={21}/></button><CalendarDays size={32}/><h2 id="tour-title">Come see it for yourself.</h2><p>Send a tour request for <strong>{property.title}</strong>. The landlord will review it; this does not confirm a date or time.</p><button className="detail-rent-button" disabled={tourLoading} onClick={requestTour}>{tourLoading?'Sending request…':'Send tour request'}<ArrowUpRight size={18}/></button></dialog></div>;
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const property = await getPropertyById(id);
+
+  if (!property) {
+    return {
+      title: "Property Details | RentNest",
+      description: "Explore verified rental properties on RentNest.",
+    };
+  }
+
+  const title = `${property.title} — $${property.price.toLocaleString()}/${property.rentType || "month"} | RentNest`;
+  const description =
+    property.description?.slice(0, 155) ||
+    `Rent ${property.title} in ${property.location} on RentNest.`;
+  const previewImage = property.image || property.images?.[0];
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      ...(previewImage ? { images: [{ url: previewImage, alt: property.title }] } : {}),
+    },
+  };
+}
+
+export default async function PropertyDetailsPage({ params }: PageProps) {
+  const { id } = await params;
+  const property = await getPropertyById(id);
+  const similar = property?.categoryId
+    ? await getSimilarProperties(property.categoryId, id)
+    : [];
+
+  return (
+    <PropertyDetailsClient
+      key={id}
+      id={id}
+      initialProperty={property}
+      initialSimilar={similar}
+      hasInitialData={Boolean(property)}
+    />
+  );
 }
