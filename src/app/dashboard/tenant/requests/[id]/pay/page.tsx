@@ -36,7 +36,7 @@ export default function PaymentPage() {
   const getMonthsCount = (startDate: string, endDate: string) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
-    let months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
+    const months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
     return months <= 0 ? 1 : months;
   };
 
@@ -46,20 +46,19 @@ export default function PaymentPage() {
   const totalAmount = subtotal + serviceFee;
 
   const handlePayment = async () => {
+    if (!request?.id) return;
     try {
       setIsProcessing(true);
-      const response = await axiosInstance.post('/payments/create', {
-        rentalRequestId: request?.id,
-        amount: subtotal,
-        serviceCharge: serviceFee,
+      const response = await axiosInstance.post("/payments/create", {
+        rentalRequestId: request.id,
       });
       if (response.data.success && response.data.data?.url) {
         window.location.href = response.data.data.url;
       } else {
         toast.error("Failed to initiate payment");
       }
-    } catch (error) {
-      toast.error("Payment initiation failed");
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Payment initiation failed");
     } finally {
       setIsProcessing(false);
     }
@@ -99,7 +98,7 @@ export default function PaymentPage() {
                 <h3 className="font-bold text-lg text-slate-900">{request.property?.title}</h3>
                 <p className="text-slate-500 text-sm mt-1">{request.property?.location}</p>
                 <div className="mt-3 text-sm text-slate-600 bg-white/60 px-3 py-1.5 rounded-lg inline-block">
-                  Duration: {new Date(request.startDate).toLocaleDateString()} - {new Date(request.endDate).toLocaleDateString()} ({totalMonths} {totalMonths > 1 ? 'months' : 'month'})
+                  Duration: {new Date(request.startDate).toLocaleDateString()} - {new Date(request.endDate).toLocaleDateString()} ({totalMonths} {totalMonths > 1 ? "months" : "month"})
                 </div>
               </div>
             </div>
@@ -112,7 +111,7 @@ export default function PaymentPage() {
               <span className="text-slate-600 font-medium">Service Fee</span>
               <span className="text-slate-900 font-semibold">${serviceFee}</span>
             </div>
-            
+
             <div className="flex justify-between items-center pt-6 border-t border-slate-200">
               <span className="text-xl font-bold text-slate-900">Total Amount</span>
               <span className="text-3xl font-extrabold text-primary">${totalAmount}</span>
@@ -120,8 +119,8 @@ export default function PaymentPage() {
           </div>
 
           <div className="mt-10 space-y-4">
-            <Button 
-              onClick={handlePayment} 
+            <Button
+              onClick={handlePayment}
               disabled={isProcessing}
               className="w-full h-14 text-lg font-bold rounded-2xl shadow-xl shadow-primary/25 hover:scale-[1.02] transition-all"
             >
