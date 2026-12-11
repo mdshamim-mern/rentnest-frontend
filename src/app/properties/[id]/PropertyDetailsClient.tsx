@@ -43,6 +43,8 @@ import PropertyReviews from "@/components/properties/PropertyReviews";
 import toast from "react-hot-toast";
 import "./details.css";
 
+const FALLBACK_IMAGE = "/property-placeholder.svg";
+
 type Contact = PropertyUser & {
   phone?: string;
   whatsapp?: string;
@@ -72,6 +74,8 @@ export default function PropertyDetailsClient({
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [photo, setPhoto] = useState(0);
+  const [mobileIndex, setMobileIndex] = useState(0);
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
   const [tourLoading, setTourLoading] = useState(false);
   const [tourSent, setTourSent] = useState(false);
 
@@ -110,16 +114,41 @@ export default function PropertyDetailsClient({
   }, [id, retry, hasInitialData]);
 
   const photos = Array.from(
-    new Set([property?.image, ...(property?.images || [])].filter((src): src is string => Boolean(src)))
+    new Set(
+      [property?.image, ...(property?.images || [])]
+        .map((src) => src?.trim())
+        .filter((src): src is string => Boolean(src))
+    )
   );
+
+  const resolveSrc = (src?: string) => {
+    if (!src || brokenUrls[src]) return FALLBACK_IMAGE;
+    return src;
+  };
+
+  const markBroken = (src?: string) => {
+    if (src && src !== FALLBACK_IMAGE) {
+      setBrokenUrls((prev) => ({ ...prev, [src]: true }));
+    }
+  };
+
+  const sidePhotos = photos.slice(1, 5);
 
   const showPhoto = (index: number) => {
     setPhoto(index);
     gallery.current?.showModal();
   };
 
-  const movePhoto = (delta: number) =>
+  const movePhoto = (delta: number) => {
+    if (!photos.length) return;
     setPhoto((current) => (current + delta + photos.length) % photos.length);
+  };
+
+  const moveMobilePhoto = (e: React.MouseEvent<HTMLButtonElement>, delta: number) => {
+    e.stopPropagation();
+    if (!photos.length) return;
+    setMobileIndex((current) => (current + delta + photos.length) % photos.length);
+  };
 
   const requireTenant = () => {
     if (!isAuthenticated) {
@@ -169,8 +198,8 @@ export default function PropertyDetailsClient({
     return (
       <div className="detail-loading" role="status">
         <Building2 size={38} />
-        <h1>Getting your next home ready.</h1>
-        <p>Loading property details...</p>
+        <h1>Loading property details...</h1>
+        <p>Please wait a moment.</p>
       </div>
     );
   }
@@ -182,6 +211,7 @@ export default function PropertyDetailsClient({
         <h1>This home couldn&apos;t be loaded.</h1>
         <p>The listing may be unavailable. Try again or explore other homes.</p>
         <button
+          type="button"
           onClick={() => {
             setLoading(true);
             setError(false);
@@ -222,6 +252,8 @@ export default function PropertyDetailsClient({
     },
   ];
 
+  const mainPhotoSrc = photos[mobileIndex] || photos[0];
+
   return (
     <div className="property-detail">
       <div className="detail-width">
@@ -236,7 +268,7 @@ export default function PropertyDetailsClient({
 
         <header className="detail-heading">
           <div>
-            <span className="detail-eyebrow">A PLACE TO MAKE YOUR OWN</span>
+            <span className="detail-eyebrow">VERIFIED LISTING</span>
             <h1>{property.title}</h1>
             <p>
               <MapPin size={18} />
@@ -244,48 +276,95 @@ export default function PropertyDetailsClient({
             </p>
           </div>
           <div className="detail-heading-actions">
-            <button onClick={() => toggle(id)} aria-pressed={ids.includes(id)}>
+            <button type="button" onClick={() => toggle(id)} aria-pressed={ids.includes(id)}>
               <Heart size={18} fill={ids.includes(id) ? "currentColor" : "none"} />
               {ids.includes(id) ? "Saved" : "Save home"}
             </button>
-            <button onClick={share}>
+            <button type="button" onClick={share}>
               <Share2 size={18} />
               Share
             </button>
           </div>
         </header>
 
-        <section className="detail-gallery" aria-label="Property photos">
-          <button
-            className="detail-main-photo"
-            onClick={() => photos.length && showPhoto(0)}
-            disabled={!photos.length}
-            aria-label="Open property photo gallery"
-          >
-            <Image
-              src={photos[0] || "/property-placeholder.svg"}
-              alt={property.title}
-              fill
-              priority
-              sizes="(max-width: 700px) 100vw, 65vw"
-            />
+        <section
+          className="detail-gallery"
+          data-side-count={sidePhotos.length}
+          aria-label="Property photos"
+        >
+          <div className="detail-main-photo">
+            <button
+              type="button"
+              className="detail-main-photo-trigger"
+              onClick={() => photos.length && showPhoto(mobileIndex)}
+              disabled={!photos.length}
+              aria-label="Open property photo gallery"
+            >
+              <Image
+                key={`main-${mobileIndex}-${resolveSrc(mainPhotoSrc)}`}
+                src={resolveSrc(mainPhotoSrc)}
+                alt={property.title}
+                fill
+                priority
+                unoptimized
+                sizes="(max-width: 760px) 100vw, 60vw"
+                onError={() => markBroken(mainPhotoSrc)}
+              />
+            </button>
             <span className="detail-type">
               {property.propertyType || property.category?.name || "Property"}
             </span>
-          </button>
-          <div className="detail-side-photos">
-            {photos.slice(1, 3).map((src, index) => (
-              <button
-                key={src}
-                onClick={() => showPhoto(index + 1)}
-                aria-label={"View property photo " + (index + 2)}
-              >
-                <Image src={src} alt={"Property view " + (index + 2)} fill sizes="35vw" />
-              </button>
-            ))}
+            {photos.length > 1 && (
+              <div className="detail-mobile-nav">
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  onClick={(e) => moveMobilePhoto(e, -1)}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <span className="detail-mobile-counter">
+                  {mobileIndex + 1} / {photos.length}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  onClick={(e) => moveMobilePhoto(e, 1)}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            )}
           </div>
+
+          {sidePhotos.length > 0 && (
+            <div className="detail-side-photos" data-count={sidePhotos.length}>
+              {sidePhotos.map((src, index) => (
+                <button
+                  type="button"
+                  key={`${src}-${index}`}
+                  onClick={() => showPhoto(index + 1)}
+                  aria-label={`View property photo ${index + 2}`}
+                >
+                  <Image
+                    src={resolveSrc(src)}
+                    alt={`${property.title} — photo ${index + 2}`}
+                    fill
+                    unoptimized
+                    sizes="25vw"
+                    onError={() => markBroken(src)}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
           {photos.length > 0 && (
-            <button className="detail-all-photos" onClick={() => showPhoto(0)}>
+            <button
+              type="button"
+              className="detail-all-photos"
+              onClick={() => showPhoto(0)}
+            >
               <Images size={18} />
               View all {photos.length} photos
             </button>
@@ -325,8 +404,8 @@ export default function PropertyDetailsClient({
             </nav>
 
             <section id="overview" className="detail-panel">
-              <span className="detail-eyebrow">WELCOME HOME</span>
-              <h2>A little more about this space.</h2>
+              <span className="detail-eyebrow">OVERVIEW</span>
+              <h2>About this property</h2>
               <p className="detail-description">
                 {property.description || "The landlord has not added a description yet."}
               </p>
@@ -335,8 +414,8 @@ export default function PropertyDetailsClient({
             <section id="features" className="detail-panel">
               <div className="detail-section-heading">
                 <div>
-                  <span className="detail-eyebrow">THE FINER DETAILS</span>
-                  <h2>Made for everyday living.</h2>
+                  <span className="detail-eyebrow">SPECIFICATIONS</span>
+                  <h2>Property details</h2>
                 </div>
                 <Building2 size={26} />
               </div>
@@ -354,8 +433,8 @@ export default function PropertyDetailsClient({
             </section>
 
             <section id="amenities" className="detail-panel">
-              <span className="detail-eyebrow">A LITTLE EXTRA COMFORT</span>
-              <h2>What comes with your home.</h2>
+              <span className="detail-eyebrow">AMENITIES</span>
+              <h2>What this place offers</h2>
               <div className="detail-amenities">
                 {property.amenities?.length ? (
                   property.amenities.map((item) => (
@@ -375,8 +454,8 @@ export default function PropertyDetailsClient({
             <section id="location" className="detail-panel detail-location">
               <div className="detail-section-heading">
                 <div>
-                  <span className="detail-eyebrow">GET TO KNOW THE NEIGHBORHOOD</span>
-                  <h2>Find your way here.</h2>
+                  <span className="detail-eyebrow">LOCATION</span>
+                  <h2>Neighborhood map</h2>
                 </div>
                 <a
                   href={
@@ -417,7 +496,7 @@ export default function PropertyDetailsClient({
 
           <aside className="detail-booking">
             <div className="detail-booking-card">
-              <span className="detail-eyebrow">YOUR NEXT CHAPTER</span>
+              <span className="detail-eyebrow">RENT SUMMARY</span>
               <div className="detail-price">
                 ${property.price.toLocaleString()}
                 <span>/ {property.rentType || "month"}</span>
@@ -433,11 +512,12 @@ export default function PropertyDetailsClient({
                     : "Ask landlord"}
                 </strong>
               </div>
-              <button className="detail-rent-button" onClick={requestRent}>
+              <button type="button" className="detail-rent-button" onClick={requestRent}>
                 Request to rent
                 <ArrowUpRight size={20} />
               </button>
               <button
+                type="button"
                 className="detail-tour-button"
                 disabled={tourSent}
                 onClick={() => {
@@ -448,11 +528,11 @@ export default function PropertyDetailsClient({
                 {tourSent ? "Tour requested" : "Schedule a tour"}
               </button>
               <p className="detail-booking-note">
-                Take the next step. Send a request and connect with the landlord.
+                Send a rental request to connect directly with the landlord.
               </p>
 
               <div className="detail-owner">
-                <span className="detail-eyebrow">MEET YOUR LANDLORD</span>
+                <span className="detail-eyebrow">LANDLORD CONTACT</span>
                 <div className="detail-owner-profile">
                   {owner?.profile?.photo ? (
                     <Image
@@ -460,6 +540,7 @@ export default function PropertyDetailsClient({
                       alt={owner.name || "Landlord"}
                       width={50}
                       height={50}
+                      unoptimized
                     />
                   ) : (
                     <span>
@@ -515,8 +596,8 @@ export default function PropertyDetailsClient({
           <section className="detail-similar">
             <div className="detail-section-heading">
               <div>
-                <span className="detail-eyebrow">KEEP EXPLORING</span>
-                <h2>More places to call home.</h2>
+                <span className="detail-eyebrow">SIMILAR LISTINGS</span>
+                <h2>More properties nearby</h2>
               </div>
               <Link
                 href={"/properties?categoryId=" + encodeURIComponent(property.categoryId)}
@@ -550,30 +631,61 @@ export default function PropertyDetailsClient({
           <span>
             {photo + 1} / {photos.length}
           </span>
-          <button aria-label="Close photo gallery" onClick={() => gallery.current?.close()}>
+          <button
+            type="button"
+            aria-label="Close photo gallery"
+            onClick={() => gallery.current?.close()}
+          >
             <X size={24} />
           </button>
         </div>
         <div className="detail-photo-stage">
           {photos.length > 0 && (
             <Image
-              src={photos[photo] || photos[0]}
-              alt={property.title + " — photo " + (photo + 1)}
+              key={`modal-${photo}-${resolveSrc(photos[photo])}`}
+              src={resolveSrc(photos[photo] || photos[0])}
+              alt={`${property.title} — photo ${photo + 1}`}
               fill
+              unoptimized
               sizes="95vw"
+              onError={() => markBroken(photos[photo])}
             />
           )}
         </div>
+        {photos.length > 1 && (
+          <div className="detail-photo-thumbs">
+            {photos.map((src, idx) => (
+              <button
+                type="button"
+                key={`thumb-${src}-${idx}`}
+                className={idx === photo ? "active" : ""}
+                onClick={() => setPhoto(idx)}
+                aria-label={`Jump to photo ${idx + 1}`}
+              >
+                <Image
+                  src={resolveSrc(src)}
+                  alt={`Thumbnail ${idx + 1}`}
+                  fill
+                  unoptimized
+                  sizes="80px"
+                  onError={() => markBroken(src)}
+                />
+              </button>
+            ))}
+          </div>
+        )}
         <div className="detail-photo-controls">
           <button
+            type="button"
             aria-label="Previous photo"
             onClick={() => movePhoto(-1)}
             disabled={photos.length < 2}
           >
             <ChevronLeft size={23} />
           </button>
-          <p>Use the arrows to explore</p>
+          <p>Use arrows or thumbnails to browse</p>
           <button
+            type="button"
             aria-label="Next photo"
             onClick={() => movePhoto(1)}
             disabled={photos.length < 2}
@@ -585,6 +697,7 @@ export default function PropertyDetailsClient({
 
       <dialog ref={tour} className="detail-tour-dialog" aria-labelledby="tour-title">
         <button
+          type="button"
           className="detail-dialog-close"
           aria-label="Close tour request"
           onClick={() => tour.current?.close()}
@@ -592,12 +705,17 @@ export default function PropertyDetailsClient({
           <X size={21} />
         </button>
         <CalendarDays size={32} />
-        <h2 id="tour-title">Come see it for yourself.</h2>
+        <h2 id="tour-title">Schedule a property tour</h2>
         <p>
           Send a tour request for <strong>{property.title}</strong>. The landlord will review it;
           this does not confirm a date or time.
         </p>
-        <button className="detail-rent-button" disabled={tourLoading} onClick={requestTour}>
+        <button
+          type="button"
+          className="detail-rent-button"
+          disabled={tourLoading}
+          onClick={requestTour}
+        >
           {tourLoading ? "Sending request..." : "Send tour request"}
           <ArrowUpRight size={18} />
         </button>
