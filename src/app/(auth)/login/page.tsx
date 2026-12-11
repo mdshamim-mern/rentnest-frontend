@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -23,13 +23,13 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
   const login = useAuthStore((state) => state.login);
-  
+
   const redirectUrl = searchParams.get("redirect");
 
   const {
@@ -49,8 +49,14 @@ export default function LoginPage() {
         login(res.data.user, res.data.token);
         document.cookie = `token=${res.data.token}; path=/; max-age=86400; SameSite=Strict`;
         toast.success("Login successful!");
-        
-        if (redirectUrl?.startsWith("/") && !redirectUrl.startsWith("//") && !redirectUrl.includes("\\") && (redirectUrl.startsWith("/properties/") || redirectUrl.startsWith(`/dashboard/${res.data.user.role.toLowerCase()}/`))) {
+
+        if (
+          redirectUrl?.startsWith("/") &&
+          !redirectUrl.startsWith("//") &&
+          !redirectUrl.includes("\\") &&
+          (redirectUrl.startsWith("/properties/") ||
+            redirectUrl.startsWith(`/dashboard/${res.data.user.role.toLowerCase()}/`))
+        ) {
           router.push(redirectUrl);
         } else {
           router.push(`/dashboard/${res.data.user.role.toLowerCase()}`);
@@ -75,7 +81,14 @@ export default function LoginPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <GoogleLogin onSuccess={({ user, token }) => { login(user, token); document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Strict`; toast.success("Welcome to RentNest!"); router.push(`/dashboard/${user.role.toLowerCase()}`); }} />
+          <GoogleLogin
+            onSuccess={({ user, token }) => {
+              login(user, token);
+              document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Strict`;
+              toast.success("Welcome to RentNest!");
+              router.push(`/dashboard/${user.role.toLowerCase()}`);
+            }}
+          />
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="email">Email address</label>
@@ -96,8 +109,8 @@ export default function LoginPage() {
               <div className="relative">
                 <Input
                   id="password"
-                autoComplete="current-password"
-                {...register("password")}
+                  autoComplete="current-password"
+                  {...register("password")}
                   type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   className="bg-white/60 border-slate-200/60 focus-visible:ring-primary h-12 pr-10"
@@ -127,8 +140,21 @@ export default function LoginPage() {
               {isLoading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
-          <button type="button" className="demo-button w-full mt-4" disabled={isLoading} onClick={() => { setValue("email", "demo@rentnest.example", { shouldValidate: true }); setValue("password", "RentNestDemo2026!", { shouldValidate: true }); toast.success("Demo credentials filled. Select Sign in to explore."); }}>Demo Login · Auto-fill</button>
-          <p className="mt-3 text-center text-sm text-slate-500">Explore live listings with a read-only Tenant demo account.</p>
+          <button
+            type="button"
+            className="demo-button w-full mt-4"
+            disabled={isLoading}
+            onClick={() => {
+              setValue("email", "demo@rentnest.example", { shouldValidate: true });
+              setValue("password", "RentNestDemo2026!", { shouldValidate: true });
+              toast.success("Demo credentials filled. Select Sign in to explore.");
+            }}
+          >
+            Demo Login · Auto-fill
+          </button>
+          <p className="mt-3 text-center text-sm text-slate-500">
+            Explore live listings with a read-only Tenant demo account.
+          </p>
           <div className="mt-6 text-center text-sm text-slate-600">
             Don&apos;t have an account?{" "}
             <Link href="/register" className="font-semibold text-primary hover:underline">
@@ -138,5 +164,19 @@ export default function LoginPage() {
         </CardContent>
       </Card>
     </AuthShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <AuthShell>
+          <div className="w-full max-w-md h-[460px] rounded-2xl bg-white/50 animate-pulse" />
+        </AuthShell>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

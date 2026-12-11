@@ -63,7 +63,7 @@ export default function PropertyCard({ property }: { property: Property }) {
   };
 
   return (
-    <article className="property-card glass">
+    <article className="property-card">
       <div className="property-card-image">
         <Link href={`/properties/${property.id}`} aria-label={`View ${property.title}`}>
           <Image
@@ -125,36 +125,38 @@ export default function PropertyCard({ property }: { property: Property }) {
         <Link href={`/properties/${property.id}`}>
           <h3>{property.title}</h3>
         </Link>
+
         <p className="property-card-location">
           <MapPin size={14} />
-          {property.location}
+          <span>{property.location}</span>
         </p>
-        <p className="property-card-description">
-          {property.description ||
-            `${property.propertyType || "Rental home"} in ${property.location}, with ${property.bedrooms ?? "unspecified"} bedrooms.`}
-        </p>
+
         <div className="property-specs">
           <span>
             <BedDouble size={15} />
-            {property.bedrooms ?? "—"} beds
+            {property.bedrooms ?? "—"} Beds
           </span>
           <span>
             <Bath size={15} />
-            {property.bathrooms ?? "—"} baths
+            {property.bathrooms ?? "—"} Baths
           </span>
           <span>
             <SquareSquare size={15} />
             {property.floorArea?.toLocaleString() ?? "—"} sqft
           </span>
         </div>
+
         <div className="property-card-bottom">
           <div>
-            <strong>$ {property.price.toLocaleString()}</strong>
-            <small> / {property.rentType === "Per Year" ? "year" : "month"}</small>
+            <strong>${property.price.toLocaleString()}</strong>
+            <small> / {property.rentType === "Per Year" ? "year" : "mo"}</small>
           </div>
-          <Link href={`/properties/${property.id}`} aria-label={`View details of ${property.title}`}>
-            <span>View Details</span>
-            <ArrowUpRight size={18} />
+          <Link
+            href={`/properties/${property.id}`}
+            aria-label={`View details of ${property.title}`}
+          >
+            <span>Details</span>
+            <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>
