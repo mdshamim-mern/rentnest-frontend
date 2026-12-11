@@ -139,7 +139,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <form action="/properties" className="home-search glass site-width">
+      <form action="/properties" className="rn-home-search site-width">
         <label>
           <span>LOCATION</span>
           <div>
