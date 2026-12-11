@@ -1,13 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  LayoutDashboard, 
-  Users, 
-  Building, 
-  FileText, 
-  PlusCircle, 
+import {
+  LayoutDashboard,
+  Users,
+  Building,
+  FileText,
+  PlusCircle,
   CreditCard,
   User as UserIcon,
   MessageSquare,
@@ -15,7 +16,7 @@ import {
   CalendarDays,
   Heart,
   LifeBuoy,
-  ArrowUpRight
+  ArrowUpRight,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store/authStore";
 
@@ -26,6 +27,10 @@ interface SidebarProps {
 export default function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuthStore();
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+
+  const photoUrl = ((user as { profile?: { photo?: string } } | null)?.profile?.photo || "").trim();
+  const showPhoto = Boolean(photoUrl) && failedPhoto !== photoUrl;
 
   const adminLinks = [
     { name: "Overview", href: "/dashboard/admin", icon: <LayoutDashboard className="w-5 h-5 mr-3 shrink-0" /> },
@@ -61,25 +66,34 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
   if (user?.role === "LANDLORD") links = landlordLinks;
 
   return (
-    <div className="workspace-sidebar flex flex-col h-full bg-white/40 backdrop-blur-2xl border-r border-white/60 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.1)] w-64 md:w-72 shrink-0 z-40">
-      <div className="sidebar-links flex-1 overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-slate-200">
+    <div className="workspace-sidebar flex flex-col h-full bg-white/75 dark:bg-slate-900/80 backdrop-blur-2xl border-r border-slate-200/70 dark:border-slate-800 shadow-[4px_0_24px_-12px_rgba(15,23,42,0.08)] w-64 md:w-72 shrink-0 z-40">
+      <div className="sidebar-links flex-1 overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
         <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">
           <span className="sidebar-workspace-label">RentNest workspace</span>
-          <span className="sidebar-workspace-role">{user?.role === "ADMIN" ? "Platform management" : user?.role === "LANDLORD" ? "Property management" : "Your rental journey"}</span>
+          <span className="sidebar-workspace-role">
+            {user?.role === "ADMIN"
+              ? "Platform management"
+              : user?.role === "LANDLORD"
+              ? "Property management"
+              : "Your rental journey"}
+          </span>
         </h2>
         <nav className="space-y-2 pb-6">
           {links.map((link) => {
-            const isActive = pathname === link.href;
+            const isActive =
+              pathname === link.href ||
+              (link.href === "/dashboard/landlord/properties" &&
+                pathname.startsWith("/dashboard/landlord/properties/edit"));
             return (
               <Link
                 key={link.name}
                 href={link.href}
                 aria-current={isActive ? "page" : undefined}
                 onClick={onNavigate}
-                className={`flex items-center px-4 py-3.5 rounded-2xl transition-all duration-300 font-medium ${
+                className={`flex items-center px-4 py-3.5 rounded-2xl transition-all duration-200 font-medium ${
                   isActive
-                    ? "bg-primary text-white shadow-lg shadow-primary/30 scale-[1.02]"
-                    : "text-slate-600 hover:bg-white/60 hover:text-primary hover:scale-[1.02]"
+                    ? "bg-teal-700 text-white shadow-md shadow-teal-900/20"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-teal-50/70 dark:hover:bg-teal-950/50 hover:text-teal-700 dark:hover:text-teal-300"
                 }`}
               >
                 {link.icon}
@@ -88,22 +102,39 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
             );
           })}
         </nav>
-        <Link href="/properties" onClick={onNavigate} className="sidebar-explore"><Building size={19} />Explore properties<ArrowUpRight size={17} /></Link>
-        <Link href="/help" onClick={onNavigate} className="sidebar-help"><LifeBuoy size={18} />Help & support</Link>
+        <Link href="/properties" onClick={onNavigate} className="sidebar-explore">
+          <Building size={19} />
+          Explore properties
+          <ArrowUpRight size={17} />
+        </Link>
+        <Link href="/help" onClick={onNavigate} className="sidebar-help">
+          <LifeBuoy size={18} />
+          Help &amp; support
+        </Link>
       </div>
 
-      <div className="sidebar-account p-6 border-t border-slate-200/50 mt-auto bg-white/40 shrink-0">
-        <div className="flex items-center bg-white/50 backdrop-blur-sm p-4 rounded-2xl border border-white/60 shadow-sm hover:shadow-md transition-shadow">
-          <div className="w-10 h-10 rounded-full bg-linear-to-br from-primary to-blue-600 flex items-center justify-center text-white font-bold text-lg shrink-0 overflow-hidden shadow-inner">
-            {(user as any)?.profile?.photo ? (
-              <img src={(user as any).profile.photo} alt={user?.name || "User"} className="w-full h-full object-cover" />
+      <div className="sidebar-account p-5 border-t border-slate-200/70 dark:border-slate-800 mt-auto bg-slate-50/60 dark:bg-slate-900/70 shrink-0">
+        <div className="flex items-center bg-white/80 dark:bg-slate-800/70 backdrop-blur-sm p-3.5 rounded-2xl border border-slate-200/70 dark:border-slate-700/80 shadow-sm">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-600 to-teal-800 flex items-center justify-center text-white font-bold text-base shrink-0 overflow-hidden shadow-inner">
+            {showPhoto ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={photoUrl}
+                alt={user?.name || "User"}
+                onError={() => setFailedPhoto(photoUrl)}
+                className="w-full h-full object-cover"
+              />
             ) : (
-              user?.name?.charAt(0) || "U"
+              user?.name?.charAt(0)?.toUpperCase() || "U"
             )}
           </div>
           <div className="ml-3 overflow-hidden">
-            <p className="text-sm font-bold text-slate-900 truncate">{user?.name}</p>
-            <p className="text-xs font-medium text-slate-500 capitalize bg-slate-100/80 px-2 py-0.5 rounded-full inline-block mt-1">{user?.role?.toLowerCase()}</p>
+            <p className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+              {user?.name}
+            </p>
+            <p className="text-xs font-semibold text-teal-800 dark:text-teal-300 capitalize bg-teal-50 dark:bg-teal-950/80 border border-teal-200/60 dark:border-teal-800/80 px-2 py-0.5 rounded-full inline-block mt-1">
+              {user?.role?.toLowerCase()}
+            </p>
           </div>
         </div>
       </div>
