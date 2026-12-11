@@ -442,3 +442,119 @@ html.dark .home-category .category-icon-box {
     height: 250px;
   }
 }
+
+/* Fix Hero/Search overlap from globals.css position:absolute & add Modern Live Stats Strip */
+.home-page .hero-shell {
+  padding-top: 24px !important;
+  padding-bottom: 24px !important;
+}
+.home-page .hero-copy {
+  padding: 16px 0 12px !important;
+}
+.home-page .home-search {
+  position: relative !important;
+  inset: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  width: calc(100% - 64px) !important;
+  max-width: 1280px;
+  margin: 8px auto 0 !important;
+  z-index: 3;
+}
+.home-page .home-search label + label {
+  border-left: 1px solid #d5e8e4;
+}
+.live-stats-shell {
+  padding: 28px 30px;
+  border-radius: 28px;
+  border: 1px solid #cce3df;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(235, 248, 245, 0.9));
+  box-shadow: 0 16px 40px rgba(18, 62, 74, 0.07);
+}
+.live-stats-head {
+  margin-bottom: 22px;
+}
+.live-stats-head h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  margin-top: 4px;
+}
+.live-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.live-stat-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #d9ebe7;
+  box-shadow: 0 6px 18px rgba(17, 60, 72, 0.04);
+}
+.live-stat-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #d0f0e8, #e4f3fa);
+  color: #0d9488;
+}
+.live-stat-tile strong {
+  display: block;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: #0f3b47;
+}
+.live-stat-tile > div > span {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #557480;
+  margin-top: 4px;
+}
+html.dark .live-stats-shell {
+  background: linear-gradient(135deg, #1b3642, #142834);
+  border-color: #385c67;
+}
+html.dark .live-stat-tile {
+  background: #10242f;
+  border-color: #2f505c;
+}
+html.dark .live-stat-icon {
+  background: #1f4c52;
+  color: #5eead4;
+}
+html.dark .live-stat-tile strong {
+  color: #eef9fb !important;
+}
+html.dark .live-stat-tile > div > span {
+  color: #9ec0ca !important;
+}
+@media (max-width: 1100px) {
+  .home-page .home-search {
+    width: calc(100% - 48px) !important;
+  }
+  .live-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .home-page .home-search {
+    width: calc(100% - 32px) !important;
+    margin-top: 18px !important;
+  }
+  .live-stats-shell {
+    padding: 20px;
+    border-radius: 22px;
+  }
+  .live-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Search,
   MapPin,
-  ShieldCheck,
   KeyRound,
   SlidersHorizontal,
   ArrowRight,
@@ -108,14 +107,6 @@ export default async function HomePage() {
             </span>
             <span>
               <CheckCircle2 size={15} /> Instant Tour Requests
-            </span>
-          </div>
-          <div className="hero-note">
-            <ShieldCheck size={20} />
-            <span>
-              Your search, simplified.
-              <br />
-              <strong>One trusted place to find your next home.</strong>
             </span>
           </div>
         </div>

@@ -5,11 +5,9 @@ import Link from "next/link";
 import {
   Building2,
   KeyRound,
-  ShieldCheck,
   ArrowUpRight,
   MapPin,
-  Wallet,
-  ClipboardCheck,
+  TrendingUp,
 } from "lucide-react";
 import { axiosInstance } from "@/lib/api/axiosInstance";
 import { Property, Category } from "@/types";
@@ -20,6 +18,49 @@ interface HomeSectionsProps {
   initialProperties?: Property[];
   initialCategories?: Category[];
   hasInitialData?: boolean;
+}
+
+const KNOWN_AREAS = [
+  "Gulshan",
+  "Banani",
+  "Dhanmondi",
+  "Uttara",
+  "Mirpur",
+  "Bashundhara",
+  "Mohammadpur",
+  "Baridhara",
+  "Badda",
+  "Merul",
+  "Rampura",
+  "Khilgaon",
+  "Niketan",
+  "Lalmatia",
+  "Tejgaon",
+  "Farmgate",
+  "Motijheel",
+  "Mohakhali",
+  "Purbachal",
+  "Wari",
+  "Shyamoli",
+  "Agargaon",
+  "Malibagh",
+  "Moghbazar",
+  "Kalabagan",
+  "Aftabnagar",
+  "Banasree",
+];
+
+function extractNeighborhood(location: string): string {
+  const lower = location.toLowerCase();
+  const matched = KNOWN_AREAS.find((area) => lower.includes(area.toLowerCase()));
+  if (matched) return matched;
+
+  const parts = location
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p && !/^dhaka$/i.test(p) && !/^bangladesh$/i.test(p));
+
+  return parts[parts.length - 1] || location.trim();
 }
 
 export default function HomeSections({
@@ -69,8 +110,12 @@ export default function HomeSections({
     </div>
   );
 
-  const places = new Set(homes.map((p) => p.location.trim().toLowerCase())).size;
+  const areas = new Set(homes.map((p) => extractNeighborhood(p.location).toLowerCase())).size;
   const owners = new Set(homes.map((p) => p.landlordId).filter(Boolean)).size;
+  const avgRent = homes.length
+    ? Math.round(homes.reduce((sum, p) => sum + Number(p.price || 0), 0) / homes.length)
+    : 0;
+
   const latestHomes = [...homes]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 4);
@@ -81,7 +126,7 @@ export default function HomeSections({
         <div className="section-heading">
           <div>
             <span className="eyebrow">FRESH POSSIBILITIES</span>
-            <h2 id="latest-homes">The latest places to call home.</h2>
+            <h2 id="latest-homes">Latest verified properties</h2>
           </div>
           <Link className="text-link" href="/properties">
             Explore all homes <ArrowUpRight size={20} />
@@ -102,11 +147,58 @@ export default function HomeSections({
         )}
       </section>
 
+      <section className="site-width section-space home-extra" aria-labelledby="live-catalog">
+        <div className="live-stats-shell">
+          <div className="live-stats-head">
+            <span className="eyebrow">LIVE MARKETPLACE SNAPSHOT</span>
+            <h2 id="live-catalog">Real numbers from our active catalog.</h2>
+          </div>
+          {state === "error" ? (
+            errorBanner
+          ) : (
+            <div className="live-stats-grid">
+              {[
+                {
+                  label: "Verified listings",
+                  value: state === "loading" ? "…" : homes.length.toLocaleString(),
+                  Icon: Building2,
+                },
+                {
+                  label: "Dhaka areas covered",
+                  value: state === "loading" ? "…" : areas.toLocaleString(),
+                  Icon: MapPin,
+                },
+                {
+                  label: "Active landlords",
+                  value: state === "loading" ? "…" : owners.toLocaleString(),
+                  Icon: KeyRound,
+                },
+                {
+                  label: "Avg. monthly rent",
+                  value: state === "loading" ? "…" : `$${avgRent.toLocaleString()}`,
+                  Icon: TrendingUp,
+                },
+              ].map(({ label, value, Icon }) => (
+                <div className="live-stat-tile" key={label}>
+                  <span className="live-stat-icon">
+                    <Icon size={20} />
+                  </span>
+                  <div>
+                    <strong>{value}</strong>
+                    <span>{label}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       <section className="site-width section-space home-extra" aria-labelledby="home-categories">
-        <span className="eyebrow">ROOM FOR YOUR LIFESTYLE</span>
+        <span className="eyebrow">BROWSE BY TYPE</span>
         <h2 id="home-categories">Start with your kind of space.</h2>
         <p className="section-description">
-          Browse verified property categories currently available on RentNest.
+          Jump straight into active categories available right now.
         </p>
         {state === "error" ? (
           errorBanner
@@ -135,101 +227,8 @@ export default function HomeSections({
         )}
       </section>
 
-      <section className="site-width section-space home-extra" aria-labelledby="live-catalog">
-        <span className="eyebrow">THE COMMUNITY TODAY</span>
-        <h2 id="live-catalog">A live look at RentNest.</h2>
-        <p className="section-description">
-          Real-time figures from our active public rental catalog.
-        </p>
-        {state === "error" ? (
-          errorBanner
-        ) : (
-          <div className="home-info-grid">
-            {[
-              { label: "Verified listings", value: homes.length, Icon: Building2 },
-              { label: "Active neighborhoods", value: places, Icon: MapPin },
-              { label: "Registered landlords", value: owners, Icon: KeyRound },
-            ].map(({ label, value, Icon }) => (
-              <div className="glass home-info-card catalog-stat-card" key={label}>
-                <Icon size={28} />
-                <strong className="home-stat">
-                  {state === "loading" ? "…" : value.toLocaleString()}
-                </strong>
-                <span>{label}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="site-width section-space home-extra" aria-labelledby="tenant-guide">
-        <span className="eyebrow">YOUR FIRST MOVE</span>
-        <h2 id="tenant-guide">A practical guide for renters.</h2>
-        <div className="home-info-grid">
-          {[
-            {
-              title: "Set your complete budget",
-              text: "Compare monthly rent, service charges, and deposit terms upfront with the landlord.",
-              Icon: Wallet,
-            },
-            {
-              title: "Visit before deciding",
-              text: "Request an in-person tour to inspect natural light, utilities, and neighborhood access.",
-              Icon: MapPin,
-            },
-            {
-              title: "Keep every detail clear",
-              text: "Track your rental request, lease dates, and payments from one personal dashboard.",
-              Icon: ClipboardCheck,
-            },
-          ].map(({ title, text, Icon }) => (
-            <article key={title} className="glass home-info-card">
-              <Icon size={28} />
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </article>
-          ))}
-        </div>
-        <Link className="text-link" href="/help">
-          Read the help center <ArrowUpRight size={18} />
-        </Link>
-      </section>
-
-      <section className="site-width section-space home-extra" aria-labelledby="landlord-tools">
-        <span className="eyebrow">MORE CLARITY. LESS ADMIN.</span>
-        <h2 id="landlord-tools">Your property, thoughtfully managed.</h2>
-        <div className="home-info-grid">
-          {[
-            {
-              title: "Tell the full story",
-              text: "Showcase high-resolution photos, amenities, and exact map pins renters trust.",
-              Icon: Building2,
-            },
-            {
-              title: "Review incoming interest",
-              text: "Manage tour schedules and rental applications directly from your landlord workspace.",
-              Icon: ClipboardCheck,
-            },
-            {
-              title: "Keep your profile verified",
-              text: "Maintain accurate contact details so serious tenants can reach you seamlessly.",
-              Icon: ShieldCheck,
-            },
-          ].map(({ title, text, Icon }) => (
-            <article key={title} className="glass home-info-card">
-              <Icon size={28} />
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </article>
-          ))}
-        </div>
-        <Link className="text-link" href="/register">
-          Create a landlord account <ArrowUpRight size={18} />
-        </Link>
-      </section>
-
       <section className="site-width section-space home-extra" aria-labelledby="home-faq">
-        <span className="eyebrow">A LITTLE HELP BEFORE YOU START</span>
+        <span className="eyebrow">FREQUENTLY ASKED QUESTIONS</span>
         <h2 id="home-faq">Questions, answered.</h2>
         <div className="home-faq">
           {[
